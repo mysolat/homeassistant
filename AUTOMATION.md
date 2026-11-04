@@ -173,26 +173,25 @@ actions:
 
 ## Azan Jumaat (Friday Zohor Override)
 
-Override the Zohor azan on Fridays with a special Jumaat azan file.
+Play a special Jumaat azan file at Zohor on Fridays. This automation plays nothing on other days.
 
 ```yaml
-alias: "Azan Zohor / Jumaat"
-description: "Play Jumaat azan on Fridays, regular azan otherwise"
+alias: "Azan Jumaat"
+description: "Play Jumaat azan at Zohor on Fridays"
 mode: single
 triggers:
   - trigger: time
     at: sensor.waktu_solat_zohor
-conditions: []
+conditions:
+  - condition: time
+    weekday: fri
 actions:
   - action: persistent_notification.create
     data:
       notification_id: solat_azan
-      title: >
-        🕋 Waktu Solat —
-        {% if now().weekday() == 4 %}Jumaat{% else %}Zohor{% endif %}
+      title: 🕋 Waktu Solat — Jumaat
       message: >
-        {{ now().strftime('%-I:%M %p') }} — Sekarang telah masuk waktu
-        {% if now().weekday() == 4 %}Jumaat{% else %}Zohor{% endif %}.
+        {{ now().strftime('%-I:%M %p') }} — Sekarang telah masuk waktu Jumaat.
 
   # Set volume — skipped if media player does not support it (e.g. TV)
   - if:
@@ -212,15 +211,25 @@ actions:
     data:
       media:
         media_content_type: audio/mp3
-        media_content_id: >
-          {% if now().weekday() == 4 %}
-            media-source://media_source/local/azan/azan_jumaat.mp3
-          {% else %}
-            {{ "media-source://media_source/local/azan/" ~
-               states('text.waktu_solat_fail_audio_azan').split(', ') | random }}
-          {% endif %}
+        media_content_id: media-source://media_source/local/azan/azan_jumaat.mp3
         metadata: {}
 ```
+
+If the **Main Azan Automation** also runs, make it skip Zohor on Friday. Otherwise both automations play at the same time. Replace its `conditions: []` with:
+
+```yaml
+conditions:
+  - condition: not
+    conditions:
+      - condition: and
+        conditions:
+          - condition: trigger
+            id: zohor
+          - condition: time
+            weekday: fri
+```
+
+Friday then has no announcement and no doa, because this automation plays the azan only.
 
 ---
 
@@ -536,6 +545,7 @@ TTS audio files (used when `select.waktu_solat_mod_pengumuman_azan` is set to `a
 - **Weekdays:** Monday=0, Tuesday=1, Wednesday=2, Thursday=3, **Friday=4**, Saturday=5, Sunday=6
 - The `at: sensor.*` trigger fires exactly when the sensor value (timestamp) matches the current time — no template needed
 - Use `mode: single` to prevent overlapping azan if HA restarts at prayer time
+- **One automation per prayer:** `mode: single` only applies inside one automation. Two automations with the same prayer trigger on the same speaker overlap, and each `play_media` call replaces the audio before it.
 - **TVs and volume_set:** TVs often do not support `media_player.volume_set`. All automations here guard against this using:
   ```yaml
   {{ state_attr(entity_id, 'supported_features') | int(0) | bitwise_and(4) > 0 }}

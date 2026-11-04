@@ -342,6 +342,50 @@ async def test_harian_splits_filenames_without_spaces(
     assert azan[0] in (MEDIA_PREFIX + "azan/azan1.mp3", MEDIA_PREFIX + "azan/azan2.mp3")
 
 
+async def test_jumaat_plays_jumaat_azan_on_friday(hass, freezer, solat_states) -> None:
+    """On Friday at Zohor the Jumaat azan plays once."""
+    calls = _mock(hass, *PLAYER_SERVICES)
+    play = calls["media_player.play_media"]
+    await _start(hass, freezer, "azan_jumaat.yaml", None, "2026-10-30T04:59:00+00:00")
+
+    # 05:00 UTC on Friday 30 October 2026 is 13:00 on Friday in Malaysia.
+    await _move_to(hass, freezer, "2026-10-30T05:00:00+00:00")
+    await hass.async_block_till_done()
+
+    assert _media_ids(play) == [MEDIA_PREFIX + "azan/azan_jumaat.mp3"]
+
+
+async def test_jumaat_stays_silent_on_other_days(hass, freezer, solat_states) -> None:
+    """On other days the blueprint plays nothing, so it cannot overlap azan_harian."""
+    calls = _mock(hass, *PLAYER_SERVICES)
+    hass.states.async_set(
+        "sensor.waktu_solat_zohor",
+        "2026-10-29T05:00:00+00:00",
+        {"device_class": "timestamp"},
+    )
+    await _start(hass, freezer, "azan_jumaat.yaml", None, "2026-10-29T04:59:00+00:00")
+
+    # 05:00 UTC on Thursday 29 October 2026 is 13:00 on Thursday in Malaysia.
+    await _move_to(hass, freezer, "2026-10-29T05:00:00+00:00")
+    await hass.async_block_till_done()
+
+    assert all(not recorded for recorded in calls.values())
+
+
+async def test_jumaat_accepts_removed_azan_file_input(
+    hass, freezer, solat_states
+) -> None:
+    """An automation saved with the removed azan_file_text input still loads."""
+    freezer.move_to("2026-10-29T20:00:00+00:00")
+    inputs = {"azan_file_text": "text.waktu_solat_fail_audio_azan"}
+
+    await _setup(hass, _automation_config("azan_jumaat.yaml", inputs))
+
+    state = hass.states.get("automation.azan_jumaat")
+    assert state is not None
+    assert state.state != STATE_UNAVAILABLE
+
+
 async def test_sebelum_solat_fires_before_prayer(hass, freezer, solat_states) -> None:
     """The reminder runs 15 minutes before Maghrib and not a minute earlier."""
     calls = _mock(hass, "persistent_notification.create", "notify.test")
