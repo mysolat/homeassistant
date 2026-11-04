@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [1.0.16] - 2026-11-04
 
 ### Fixed
 - The `azan_jumaat` blueprint played at Zohor every day, so it overlapped `azan_harian` on the same speaker. It now plays on Friday only. **Langkau Zohor pada Jumaat** in `azan_harian` is still needed on Friday.
