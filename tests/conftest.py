@@ -55,6 +55,7 @@ def config_entry(hass):
         title="Waktu Solat",
         data={"name": "Waktu Solat", "zone": "SGR01"},
         unique_id="waktu solat",
+        minor_version=2,
     )
     entry.add_to_hass(hass)
     return entry
