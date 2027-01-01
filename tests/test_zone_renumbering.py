@@ -2,13 +2,18 @@
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 
 import pytest
 from homeassistant.core import State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMockResponse
 
 from custom_components.solat_my.const import DOMAIN, RENUMBERED_ZONES, ZONES
 
@@ -52,6 +57,25 @@ def _issue(hass, entry):
     return ir.async_get(hass).async_get_issue(DOMAIN, f"zone_renumbered_{entry.entry_id}")
 
 
+def _answer_detect(aioclient_mock, **reply) -> None:
+    """Replace what the detect request gets."""
+    aioclient_mock._mocks = [m for m in aioclient_mock._mocks if "detect" not in str(m._url)]
+    aioclient_mock.get(DETECT_URL, **reply)
+
+
+def _times_fetched(aioclient_mock) -> int:
+    return sum(
+        "/monthly/" in str(call[1]) or "/yearly/" in str(call[1])
+        for call in aioclient_mock.mock_calls
+    )
+
+
+async def _wait(hass, freezer, **time) -> None:
+    freezer.tick(timedelta(**time))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+
 def _shown_zone(hass) -> str:
     return hass.states.get("select.rumah_zon").state
 
@@ -59,7 +83,7 @@ def _shown_zone(hass) -> str:
 @pytest.mark.parametrize(
     ("old", "home"),
     [
-        ("SWK08", "SWK12"),  # Kuching
+        ("SGR01", "SGR01"),  # Hulu Selangor, which JAKIM's old SGR01 held
         ("SGR03", "SGR08"),  # Klang
         ("SGR01", "SGR02"),  # Gombak
         ("SWK04", "SWK08"),  # Sibu
@@ -127,6 +151,24 @@ async def test_zone_kept_only_in_restored_state_moves_too(
 
 
 @pytest.mark.parametrize(
+    ("old", "new"), [(old, *zones) for old, zones in RENUMBERED_ZONES.items() if len(zones) == 1]
+)
+async def test_code_with_one_new_zone_moves_without_the_home(
+    hass, aioclient_mock, old, new
+) -> None:
+    """Kuching's SWK08 can only be SWK12, wherever the home is and even offline."""
+    aioclient_mock.get(DETECT_URL, exc=TimeoutError())
+    entry = _old_entry(hass, old)
+
+    await _set_up(hass, entry)
+
+    assert entry.data == {"name": "Rumah", "zone": new}
+    assert hass.states.get("sensor.rumah_subuh").attributes["zone"] == new
+    assert _detects(aioclient_mock) == 0
+    assert _issue(hass, entry) is None
+
+
+@pytest.mark.parametrize(
     "reply",
     [
         {"json": {"zone": "SGR08"}},  # the entry follows another place
@@ -135,40 +177,125 @@ async def test_zone_kept_only_in_restored_state_moves_too(
         {"exc": TimeoutError()},
     ],
 )
-async def test_notice_when_the_home_does_not_settle_it(hass, aioclient_mock, reply) -> None:
-    """The zone stays, with a notice, when the home location cannot tell."""
+async def test_no_times_until_the_zone_is_settled(hass, aioclient_mock, freezer, reply) -> None:
+    """The old code now names another district, so its times never show."""
     aioclient_mock.get(DETECT_URL, **reply)
-    entry = _old_entry(hass, "SWK08")
+    entry = _old_entry(hass, "SWK04")
 
     await _set_up(hass, entry)
+    await _wait(hass, freezer, hours=13)
 
-    assert entry.data["zone"] == "SWK08"
+    for sensor in ("subuh", "maghrib", "waktu_solat_seterusnya", "waktu_solat_semasa"):
+        assert hass.states.get(f"sensor.rumah_{sensor}").state == "unavailable"
+    assert hass.states.get("calendar.rumah_kalendar_solat").state == "unavailable"
+    assert await entry.runtime_data.async_get_month(2026, 10) is None
+    assert _times_fetched(aioclient_mock) == 0
+    assert _shown_zone(hass) == "unknown"
     issue = _issue(hass, entry)
     assert issue.is_fixable
-    assert issue.translation_placeholders == {"name": "Rumah", "zone": "SWK08"}
+    assert issue.translation_placeholders == {"name": "Rumah", "zone": "SWK04"}
+    # Only its own notice. The API works.
+    assert len(ir.async_get(hass).issues) == 1
 
 
-async def test_next_start_tries_again_after_an_offline_one(hass, aioclient_mock) -> None:
-    """The entry stays marked, so a later start can still move it."""
+async def test_tries_again_without_a_restart(hass, aioclient_mock, freezer) -> None:
+    """A start without a network settles the zone once the network is back."""
     aioclient_mock.get(DETECT_URL, exc=TimeoutError())
-    entry = _old_entry(hass, "SWK08")
+    entry = _old_entry(hass, "SWK04")
     await _set_up(hass, entry)
+    await _wait(hass, freezer, minutes=16)
+    assert _detects(aioclient_mock) == 2
     assert _issue(hass, entry)
 
-    aioclient_mock._mocks = [m for m in aioclient_mock._mocks if "detect" not in str(m._url)]
-    aioclient_mock.get(DETECT_URL, json={"zone": "SWK12"})
-    assert await hass.config_entries.async_reload(entry.entry_id)
-    await hass.async_block_till_done()
+    _answer_detect(aioclient_mock, json={"zone": "SWK08"})
+    await _wait(hass, freezer, minutes=16)
 
-    assert entry.data["zone"] == "SWK12"
+    assert entry.data == {"name": "Rumah", "zone": "SWK08"}
+    assert hass.states.get("sensor.rumah_subuh").attributes["zone"] == "SWK08"
+    assert _shown_zone(hass) == "SWK08"
     assert _issue(hass, entry) is None
+    asked = _detects(aioclient_mock)
+    await _wait(hass, freezer, hours=1)
+    assert _detects(aioclient_mock) == asked
 
 
-@pytest.mark.parametrize("option", ["SWK12", "SWK08"])
-async def test_choosing_a_zone_clears_the_notice(hass, aioclient_mock, option) -> None:
-    """Any choice in the Zon entity counts, even the code already shown."""
+async def test_choice_made_during_a_retry_stays(hass, aioclient_mock, freezer) -> None:
+    """The home's answer comes after the user chose another zone."""
     aioclient_mock.get(DETECT_URL, status=404)
-    entry = _old_entry(hass, "SWK08")
+    entry = _old_entry(hass, "SWK04")
+    await _set_up(hass, entry)
+
+    async def choose_first(method, url, data):
+        await hass.services.async_call(
+            "select", "select_option",
+            {"entity_id": "select.rumah_zon", "option": "SWK07"}, blocking=True,
+        )
+        return AiohttpClientMockResponse(method, url, json={"zone": "SWK08"})
+
+    _answer_detect(aioclient_mock, side_effect=choose_first)
+    await _wait(hass, freezer, minutes=16)
+
+    assert entry.data == {"name": "Rumah", "zone": "SWK07"}
+
+
+@pytest.mark.parametrize(
+    ("other", "minor_version"),
+    [
+        ("SGR01", 1),  # the same old code
+        ("SGR03", 1),  # an old code that can also mean Shah Alam
+        ("SGR03", 2),  # already there
+    ],
+)
+async def test_asks_when_another_entry_can_be_at_the_home(
+    hass, aioclient_mock, other, minor_version
+) -> None:
+    """One of the two entries follows another place, and nothing says which."""
+    aioclient_mock.get(DETECT_URL, json={"zone": "SGR03"})
+    entry = _old_entry(hass, "SGR01")
+    MockConfigEntry(
+        domain=DOMAIN, title="Pejabat", data={"name": "Pejabat", "zone": other},
+        minor_version=minor_version,
+    ).add_to_hass(hass)
+
+    await _set_up(hass, entry)
+
+    assert entry.data["zone"] == "SGR01"
+    assert _issue(hass, entry)
+    assert hass.states.get("sensor.rumah_subuh").state == "unavailable"
+
+
+async def test_moves_when_the_other_entry_is_elsewhere(hass, aioclient_mock) -> None:
+    """A second entry in Johor says nothing about this one."""
+    aioclient_mock.get(DETECT_URL, json={"zone": "SGR03"})
+    entry = _old_entry(hass, "SGR01")
+    MockConfigEntry(
+        domain=DOMAIN, title="Kampung", data={"name": "Kampung", "zone": "JHR02"}
+    ).add_to_hass(hass)
+
+    await _set_up(hass, entry)
+
+    assert entry.data["zone"] == "SGR03"
+
+
+async def test_entry_left_waiting_by_1_0_18_is_settled(hass, aioclient_mock) -> None:
+    """1.0.17 and 1.0.18 marked the entry and went on with the old code."""
+    aioclient_mock.get(DETECT_URL, status=404)
+    entry = MockConfigEntry(
+        domain=DOMAIN, title="Rumah", minor_version=2,
+        data={"name": "Rumah", "zone": "SWK08", "zone_unconfirmed": True},
+    )
+    entry.add_to_hass(hass)
+
+    await _set_up(hass, entry)
+
+    assert entry.data == {"name": "Rumah", "zone": "SWK12"}
+
+
+@pytest.mark.parametrize("option", ["SWK08", "SWK04"])
+async def test_choosing_a_zone_clears_the_notice(hass, aioclient_mock, option) -> None:
+    """Any choice in the Zon entity counts, even the old code."""
+    aioclient_mock.get(DETECT_URL, status=404)
+    entry = _old_entry(hass, "SWK04")
     await _set_up(hass, entry)
 
     await hass.services.async_call(
@@ -176,6 +303,7 @@ async def test_choosing_a_zone_clears_the_notice(hass, aioclient_mock, option) -
     )
 
     assert entry.data == {"name": "Rumah", "zone": option}
+    assert hass.states.get("sensor.rumah_subuh").attributes["zone"] == option
     assert _issue(hass, entry) is None
 
 
@@ -183,7 +311,7 @@ async def test_repairs_flow_saves_the_answer(hass, aioclient_mock) -> None:
     """The notice asks for the zone, saves it, and reloads the entry with it."""
     aioclient_mock.get(DETECT_URL, status=404)
     assert await async_setup_component(hass, "repairs", {})
-    entry = _old_entry(hass, "SWK08")
+    entry = _old_entry(hass, "SWK04")
     await _set_up(hass, entry)
     manager = hass.data["repairs"]["flow_manager"]
 
@@ -191,12 +319,12 @@ async def test_repairs_flow_saves_the_answer(hass, aioclient_mock) -> None:
         DOMAIN, data={"issue_id": f"zone_renumbered_{entry.entry_id}"}
     )
     assert form["step_id"] == "init"
-    done = await manager.async_configure(form["flow_id"], {"zone": "SWK12"})
+    done = await manager.async_configure(form["flow_id"], {"zone": "SWK08"})
     await hass.async_block_till_done()
 
     assert done["type"] == "create_entry"
-    assert entry.data == {"name": "Rumah", "zone": "SWK12"}
-    assert _shown_zone(hass) == "SWK12"
+    assert entry.data == {"name": "Rumah", "zone": "SWK08"}
+    assert _shown_zone(hass) == "SWK08"
     assert _issue(hass, entry) is None
 
 

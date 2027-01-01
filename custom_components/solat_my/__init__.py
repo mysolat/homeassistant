@@ -26,7 +26,7 @@ from .const import (
     ZONES,
 )
 from .coordinator import STORAGE_VERSION, SolatMyCoordinator
-from .zones import async_confirm_zone
+from .zones import async_ask_for_zone, async_confirm_zone, zone_is_confirmed
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -114,7 +114,7 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Mark a zone code saved before 1.0.17 if JAKIM gave it to other districts.
 
     This runs once per entry. After it, a code always has its 2027 meaning, or
-    is marked. Setup resolves the mark, so an offline start tries again later.
+    is marked. A marked entry shows no times until its zone is settled.
     """
     if entry.version > 1:
         return False
@@ -133,15 +133,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Waktu Solat Malaysia from a config entry."""
     await _async_register_skrin_solat_frontend(hass)
 
-    if entry.data.get(CONF_ZONE_UNCONFIRMED):
-        await async_confirm_zone(hass, entry)
+    confirmed = zone_is_confirmed(entry) or await async_confirm_zone(hass, entry)
+    if not confirmed:
+        async_ask_for_zone(hass, entry)
 
     name = entry.data.get(CONF_NAME, DEFAULT_NAME)
     zone = entry.data.get(CONF_ZONE, DEFAULT_ZONE)
 
     coordinator = SolatMyCoordinator(hass, entry, name=name, initial_zone=zone)
     await coordinator.async_load_saved_years()
-    await coordinator.async_config_entry_first_refresh()
+    if confirmed:
+        await coordinator.async_config_entry_first_refresh()
+    else:
+        # This fails, so the sensors show no times. Setup goes on, so that the
+        # Zon entity is there to choose a zone with.
+        await coordinator.async_refresh()
     entry.async_on_unload(coordinator.async_track_midnight())
     entry.runtime_data = coordinator
 

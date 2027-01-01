@@ -155,7 +155,7 @@ ZONES = {
 # where JAKIM did not. Only versions before 1.0.17 saved a code in the old
 # meaning, so nothing but the one-time entry migration can use this.
 RENUMBERED_ZONES = {
-    "SGR01": {"SGR02", "SGR03", "SGR04", "SGR05"},
+    "SGR01": {"SGR01", "SGR02", "SGR03", "SGR04", "SGR05"},
     "SGR02": {"SGR01", "SGR06", "SGR07"},
     "SGR03": {"SGR03", "SGR08", "SGR09"},
     "SWK01": {"SWK03"},
