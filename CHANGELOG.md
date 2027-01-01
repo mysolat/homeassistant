@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [1.0.19] - 2027-01-01
 
 ### Fixed
 - When the update could not settle a new Selangor or Sarawak zone, it went on with the old code and showed another district's times. Now the prayer times are unavailable, and no azan automation runs, until the zone is settled. The notice in **Settings → Repairs** asks for it.
