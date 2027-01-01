@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [1.0.17] - 2027-01-01
 
 ### Fixed
 - JAKIM renumbered the Selangor and Sarawak zones on 1 January 2027 and gave the old codes to other districts, so homes there got another district's prayer times. For Kuching, Maghrib on 1 January was 9 minutes early. The update moves your zone once, using your Home Assistant home location. If that location does not settle it, a notice in **Settings → Repairs** asks you to choose.
