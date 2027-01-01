@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- JAKIM renumbered the Selangor and Sarawak zones on 1 January 2027 and gave the old codes to other districts, so homes there got another district's prayer times. For Kuching, Maghrib on 1 January was 9 minutes early. The update moves your zone once, using your Home Assistant home location. If that location does not settle it, a notice in **Settings → Repairs** asks you to choose.
+- The zone list has all 69 zones. `SGR04`–`SGR09`, `SWK10`–`SWK12` and `PHG07` (Rompin) can now be chosen and detected.
+- Several zone names listed towns that JAKIM puts in another zone, in other states too. For example, Sik is in `KDH03`, and Temerloh and Jerantut are in `PHG03`. The names now follow JAKIM's list. Check that your zone lists your town.
+
+### Changed
+- The one-time move sends the home location, rounded to about 1 km, to solat.my.
+- An automation or template that names a Selangor or Sarawak zone code needs the new code. The update does not change those.
+
 ## [1.0.16] - 2026-11-04
 
 ### Fixed

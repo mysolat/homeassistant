@@ -23,6 +23,23 @@
     "api_unreachable": {
       "title": "Prayer times cannot be updated",
       "description": "The integration has not been able to get prayer times for zone {zone} from solat.my for at least 30 minutes. The prayer time sensors are unavailable, so azan automations may not run.\n\nCheck Home Assistant's internet connection. The integration retries every 5 minutes, and this notice clears itself once it succeeds.\n\nLast error: {error}"
+    },
+    "zone_renumbered": {
+      "title": "Choose the prayer time zone again for {name}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Choose the zone again for {name}",
+            "description": "JAKIM renumbered the Selangor and Sarawak zones on 1 January 2027. Code {zone} now belongs to other districts, so prayer times and the azan can be several minutes off.\n\nHome Assistant's home location is not enough to tell your new zone. Choose the zone that lists your town or district.",
+            "data": {
+              "zone": "Prayer Time Zone"
+            }
+          }
+        },
+        "abort": {
+          "entry_removed": "This device was removed."
+        }
+      }
     }
   }
 }

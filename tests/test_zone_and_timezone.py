@@ -44,19 +44,17 @@ async def test_times_are_malaysian_time_with_test_default_zone(
     assert hass.states.get("sensor.waktu_solat_subuh").state == SUBUH_UTC
 
 
-async def test_restored_zone_is_used_after_restart(
+async def test_restored_state_never_overrides_the_saved_zone(
     hass, config_entry, mock_api, freezer
 ) -> None:
-    """A zone kept only in restore state moves into the config entry and the sensors."""
+    """The config entry decides the zone. An old state must not bring back an old code."""
     mock_restore_cache(hass, [State("select.waktu_solat_zon", "SGR03")])
     freezer.move_to(NOW)
 
     await _setup(hass, config_entry)
 
-    maghrib = hass.states.get("sensor.waktu_solat_maghrib")
-    assert maghrib.state == MAGHRIB_SGR03_UTC
-    assert maghrib.attributes["zone"] == "SGR03"
-    assert config_entry.data["zone"] == "SGR03"
+    assert hass.states.get("select.waktu_solat_zon").state == "SGR01"
+    assert config_entry.data["zone"] == "SGR01"
 
 
 async def test_selecting_zone_persists_it(

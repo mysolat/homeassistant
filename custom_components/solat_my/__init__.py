@@ -12,10 +12,21 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import restore_state
 from homeassistant.helpers.storage import Store
 
-from .const import CONF_NAME, CONF_ZONE, DEFAULT_NAME, DEFAULT_ZONE, DOMAIN
+from .const import (
+    CONF_NAME,
+    CONF_ZONE,
+    CONF_ZONE_UNCONFIRMED,
+    DEFAULT_NAME,
+    DEFAULT_ZONE,
+    DOMAIN,
+    RENUMBERED_ZONES,
+    ZONES,
+)
 from .coordinator import STORAGE_VERSION, SolatMyCoordinator
+from .zones import async_confirm_zone
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -83,9 +94,40 @@ async def _async_register_skrin_solat_frontend(hass: HomeAssistant) -> None:
         hass.data[SKRIN_SOLAT_FRONTEND_REGISTERED] = True
 
 
+def _restored_zone(hass: HomeAssistant, entry: ConfigEntry) -> str | None:
+    """Return the zone the Zon entity last showed. Before 1.0.6 only that kept it."""
+    entity_id = er.async_get(hass).async_get_entity_id(
+        Platform.SELECT, DOMAIN, f"{entry.entry_id}_zon"
+    )
+    stored = restore_state.async_get(hass).last_states.get(entity_id) if entity_id else None
+    return stored.state.state if stored and stored.state.state in ZONES else None
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Mark a zone code saved before 1.0.17 if JAKIM gave it to other districts.
+
+    This runs once per entry. After it, a code always has its 2027 meaning, or
+    is marked. Setup resolves the mark, so an offline start tries again later.
+    """
+    if entry.version > 1:
+        return False
+    if entry.minor_version < 2:
+        zone = _restored_zone(hass, entry) or entry.data.get(CONF_ZONE, DEFAULT_ZONE)
+        data = {**entry.data, CONF_ZONE: zone}
+        if zone in RENUMBERED_ZONES:
+            data[CONF_ZONE_UNCONFIRMED] = True
+            # Its saved year can hold the old district's times.
+            await Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}").async_remove()
+        hass.config_entries.async_update_entry(entry, data=data, minor_version=2)
+    return True
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Waktu Solat Malaysia from a config entry."""
     await _async_register_skrin_solat_frontend(hass)
+
+    if entry.data.get(CONF_ZONE_UNCONFIRMED):
+        await async_confirm_zone(hass, entry)
 
     name = entry.data.get(CONF_NAME, DEFAULT_NAME)
     zone = entry.data.get(CONF_ZONE, DEFAULT_ZONE)

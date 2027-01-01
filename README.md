@@ -13,7 +13,7 @@ A proper Home Assistant custom component that fetches Malaysian prayer times dir
   - **Tarikh Hijri** — formatted Hijri date with month name in Malay
   - **Waktu Solat Seterusnya** — next upcoming prayer with countdown
   - **Waktu Solat Semasa** — current prayer period
-  - **Zon** — select entity to switch zone live (all 59 zones, updates all sensors instantly)
+  - **Zon** — select entity to switch zone live (all 69 zones, updates all sensors instantly)
   - **Pemain Media Azan** — auto-populated media player selector
   - **Mod Pengumuman Azan** — announcement mode before azan (`tts` or `audio`)
   - **Kelantangan Azan** — volume slider (0.0–1.0)
@@ -21,7 +21,7 @@ A proper Home Assistant custom component that fetches Malaysian prayer times dir
   - **Uji Main Azan / Uji Henti Azan** — buttons that play the azan now, or stop it
   - **Kalendar Solat** — calendar with the five prayer times as events, for calendar triggers in automations and the Calendar panel
   - **Skrin Solat display controls** — background colour, image visibility, clarity, local image, and 12h/24h time for the full-screen Skrin Solat card
-- Supports **59 Malaysian zones** (all JAKIM zones + W.P.)
+- Supports **69 Malaysian zones** (all JAKIM zones + W.P.)
 - UI-based setup — just enter a name and pick a starting zone
 - Multiple devices supported (e.g., "Rumah" and "Pejabat")
 - Data sourced from `https://solat.my/api` → JAKIM e-Solat. The integration also saves the whole year's timetable on disk. If solat.my is unreachable, it reads prayer times from that copy.
@@ -49,11 +49,13 @@ A proper Home Assistant custom component that fetches Malaysian prayer times dir
 1. Select the button above, or go to **Settings → Devices & Services → Add Integration**
 2. Search for **"Waktu Solat Malaysia"**
 3. Enter a **Device Name** (default: `Waktu Solat`) — this becomes the entity ID prefix
-4. Select the **starting zone** (e.g., `SGR01 — Selangor - Gombak, Petaling, ...`)
+4. Select the **starting zone** (e.g., `SGR02 — Selangor - Gombak, Rawang`)
    The zone is pre-selected from your Home Assistant home location. The integration sends that location, rounded to about 1 km, to solat.my once. You can choose a different zone.
 5. Click Submit — all 26 entities appear immediately
 
 > **To change zone later:** go to the device page and change the **Zon** select entity. All prayer time sensors update instantly without a restart.
+
+> **Selangor and Sarawak, from 1 January 2027:** JAKIM renumbered these zones and gave the old codes to other districts. Version 1.0.17 moves your zone once, using your Home Assistant home location, rounded to about 1 km and sent to solat.my. If that location does not settle it, a notice in **Settings → Repairs** asks you to choose. If an automation or template names a zone code, change the code yourself.
 
 ## Entities Created
 
@@ -160,7 +162,7 @@ Import the same automations as ready-made blueprints. Setup notes are in [bluepr
 
 ## Supported Zones
 
-All 59 JAKIM prayer time zones are supported:
+All 69 JAKIM prayer time zones are supported:
 
 | Code | Location |
 |------|----------|
@@ -169,13 +171,13 @@ All 59 JAKIM prayer time zones are supported:
 | KTN01–KTN02 | Kelantan |
 | MLK01 | Melaka |
 | NGS01–NGS03 | Negeri Sembilan |
-| PHG01–PHG06 | Pahang |
+| PHG01–PHG07 | Pahang |
 | PLS01 | Perlis |
 | PNG01 | Pulau Pinang |
 | PRK01–PRK07 | Perak |
 | SBH01–SBH09 | Sabah |
-| SGR01–SGR03 | Selangor |
-| SWK01–SWK09 | Sarawak |
+| SGR01–SGR09 | Selangor |
+| SWK01–SWK12 | Sarawak |
 | TRG01–TRG04 | Terengganu |
 | WLY01 | W.P. Kuala Lumpur & Putrajaya |
 | WLY02 | W.P. Labuan |

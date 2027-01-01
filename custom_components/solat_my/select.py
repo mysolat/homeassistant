@@ -12,7 +12,6 @@ from homeassistant.helpers.event import (
 from homeassistant.helpers.restore_state import RestoreEntity
 
 from .const import (
-    CONF_ZONE,
     DEFAULT_SKRIN_SOLAT_BACKGROUND,
     DEFAULT_SKRIN_SOLAT_BACKGROUND_VISIBILITY,
     DEFAULT_SKRIN_SOLAT_TIME_FORMAT,
@@ -23,6 +22,7 @@ from .const import (
 )
 from .coordinator import SolatMyCoordinator
 from .sensor import _make_device_info
+from .zones import async_save_zone
 
 
 async def async_setup_entry(
@@ -44,7 +44,7 @@ async def async_setup_entry(
     )
 
 
-class ZoneSelect(RestoreEntity, SelectEntity):
+class ZoneSelect(SelectEntity):
     """Select entity for switching the active prayer time zone.
 
     Changing this entity immediately triggers a coordinator refresh
@@ -54,7 +54,7 @@ class ZoneSelect(RestoreEntity, SelectEntity):
     _attr_has_entity_name = True
     _attr_name = "Zon"
     _attr_icon = "mdi:map-marker"
-    # All 59 JAKIM zone codes as selectable options
+    # All 69 JAKIM zone codes as selectable options
     _attr_options = sorted(ZONES.keys())
 
     def __init__(self, coordinator: SolatMyCoordinator, entry: ConfigEntry) -> None:
@@ -72,17 +72,6 @@ class ZoneSelect(RestoreEntity, SelectEntity):
             "description": ZONES.get(self._attr_current_option or "", ""),
         }
 
-    async def async_added_to_hass(self) -> None:
-        """Move a zone kept only in restore state (before 1.0.6) into the config entry."""
-        await super().async_added_to_hass()
-        last_state = await self.async_get_last_state()
-        if (
-            last_state is not None
-            and last_state.state in ZONES
-            and last_state.state != self._coordinator.zone
-        ):
-            await self._async_apply_zone(last_state.state)
-
     async def async_select_option(self, option: str) -> None:
         """Handle zone change — persist it, then refresh all sensors."""
         await self._async_apply_zone(option)
@@ -90,10 +79,7 @@ class ZoneSelect(RestoreEntity, SelectEntity):
     async def _async_apply_zone(self, zone: str) -> None:
         """Save the zone in the config entry and refresh the coordinator."""
         self._attr_current_option = zone
-        if self._entry.data.get(CONF_ZONE) != zone:
-            self.hass.config_entries.async_update_entry(
-                self._entry, data={**self._entry.data, CONF_ZONE: zone}
-            )
+        async_save_zone(self.hass, self._entry, zone)
         self.async_write_ha_state()
         await self._coordinator.async_set_zone(zone)
 

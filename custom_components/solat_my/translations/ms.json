@@ -23,6 +23,23 @@
     "api_unreachable": {
       "title": "Waktu solat tidak dapat dikemas kini",
       "description": "Integrasi tidak dapat mendapatkan waktu solat untuk zon {zone} daripada solat.my sejak sekurang-kurangnya 30 minit. Sensor waktu solat tidak tersedia, jadi automasi azan mungkin tidak berjalan.\n\nSemak sambungan internet Home Assistant. Integrasi cuba lagi setiap 5 minit dan notis ini hilang sendiri apabila berjaya.\n\nRalat terakhir: {error}"
+    },
+    "zone_renumbered": {
+      "title": "Pilih semula zon waktu solat untuk {name}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Pilih semula zon untuk {name}",
+            "description": "JAKIM menukar nombor zon Selangor dan Sarawak pada 1 Januari 2027. Kod {zone} kini untuk daerah lain, jadi waktu solat dan azan boleh tersasar beberapa minit.\n\nLokasi rumah dalam Home Assistant tidak cukup untuk menentukan zon baharu anda. Pilih zon yang menyenaraikan bandar atau daerah anda.",
+            "data": {
+              "zone": "Zon Waktu Solat"
+            }
+          }
+        },
+        "abort": {
+          "entry_removed": "Peranti ini sudah dibuang."
+        }
+      }
     }
   }
 }
