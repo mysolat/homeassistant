@@ -29,20 +29,21 @@ jobs:
       - run: pip install -r requirements_test.txt
       - run: pytest
 
-  # The test kit can stay months behind Home Assistant. This job runs the same
-  # tests on the release that users have.
-  python-tests-newest:
+  # The test kit can stay months behind Home Assistant and does not load on a
+  # newer release. This job migrates an old entry on the release that users have.
+  migration-newest:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
-      - run: pip install -r requirements_test.txt
-      - run: pip install --upgrade homeassistant
-      - run: python -c "from homeassistant.const import __version__; print(__version__)"
-      # Home Assistant 2026.12 must load before the kit imports httpx.
-      - run: python -c "import homeassistant, pytest, sys; sys.exit(pytest.main())"
+      - run: pip install homeassistant
+      - run: python tests/newest/check_migration.py
+      - name: TEMPORARY - 1.0.17 must fail this check
+        run: |
+          curl -sfo custom_components/solat_my/__init__.py https://raw.githubusercontent.com/mysolat/homeassistant/v1.0.17/custom_components/solat_my/__init__.py
+          if python tests/newest/check_migration.py; then exit 1; fi
 
   frontend-tests:
     runs-on: ubuntu-latest
