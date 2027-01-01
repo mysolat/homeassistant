@@ -6,6 +6,9 @@ from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from homeassistant.core import State
+from homeassistant.helpers import restore_state
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.solat_my.const import DOMAIN
@@ -33,6 +36,29 @@ def skip_skrin_solat_frontend():
         "custom_components.solat_my._async_register_skrin_solat_frontend", AsyncMock()
     ):
         yield
+
+
+@pytest.fixture
+def restore_states(hass, hass_storage):
+    """Load saved states from storage, as a start of Home Assistant does.
+
+    The test kit's mock_restore_cache sets a private attribute that newer Home
+    Assistant versions do not have, so it hides errors like the one in 1.0.17.
+    """
+
+    async def load(*states: State) -> None:
+        now = dt_util.utcnow().isoformat()
+        hass_storage[restore_state.STORAGE_KEY] = {
+            "version": restore_state.STORAGE_VERSION,
+            "key": restore_state.STORAGE_KEY,
+            "data": [
+                {"state": dict(state.as_dict()), "extra_data": None, "last_seen": now}
+                for state in states
+            ],
+        }
+        await restore_state.async_get(hass).async_load()
+
+    return load
 
 
 @pytest.fixture

@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import State
-from pytest_homeassistant_custom_component.common import mock_restore_cache
 
 from .conftest import MONTHLY_URL
 
@@ -45,10 +44,10 @@ async def test_times_are_malaysian_time_with_test_default_zone(
 
 
 async def test_restored_state_never_overrides_the_saved_zone(
-    hass, config_entry, mock_api, freezer
+    hass, config_entry, mock_api, freezer, restore_states
 ) -> None:
     """The config entry decides the zone. An old state must not bring back an old code."""
-    mock_restore_cache(hass, [State("select.waktu_solat_zon", "SGR03")])
+    await restore_states(State("select.waktu_solat_zon", "SGR03"))
     freezer.move_to(NOW)
 
     await _setup(hass, config_entry)

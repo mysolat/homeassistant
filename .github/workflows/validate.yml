@@ -29,6 +29,18 @@ jobs:
       - run: pip install -r requirements_test.txt
       - run: pytest
 
+  # The test kit can stay months behind Home Assistant and does not load on a
+  # newer release. This job migrates an old entry on the release that users have.
+  migration-newest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: pip install homeassistant
+      - run: python tests/newest/check_migration.py
+
   frontend-tests:
     runs-on: ubuntu-latest
     steps:
