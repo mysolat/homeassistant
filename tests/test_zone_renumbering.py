@@ -8,7 +8,7 @@ from homeassistant.core import State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import MockConfigEntry, mock_restore_cache
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.solat_my.const import DOMAIN, RENUMBERED_ZONES, ZONES
 
@@ -93,14 +93,16 @@ async def test_zone_moves_only_once(hass, aioclient_mock) -> None:
     assert _detects(aioclient_mock) == 0
 
 
-async def test_old_restored_state_does_not_undo_the_move(hass, aioclient_mock) -> None:
+async def test_old_restored_state_does_not_undo_the_move(
+    hass, aioclient_mock, restore_states
+) -> None:
     """The Zon entity last showed SWK08. The move to SWK12 stays."""
     aioclient_mock.get(DETECT_URL, json={"zone": "SWK12"})
     entry = _old_entry(hass, "SWK08")
     er.async_get(hass).async_get_or_create(
         "select", DOMAIN, f"{entry.entry_id}_zon", config_entry=entry, suggested_object_id="rumah_zon"
     )
-    mock_restore_cache(hass, [State("select.rumah_zon", "SWK08")])
+    await restore_states(State("select.rumah_zon", "SWK08"))
 
     await _set_up(hass, entry)
 
@@ -108,14 +110,16 @@ async def test_old_restored_state_does_not_undo_the_move(hass, aioclient_mock) -
     assert _shown_zone(hass) == "SWK12"
 
 
-async def test_zone_kept_only_in_restored_state_moves_too(hass, aioclient_mock) -> None:
+async def test_zone_kept_only_in_restored_state_moves_too(
+    hass, aioclient_mock, restore_states
+) -> None:
     """Before 1.0.6 only the Zon entity knew a changed zone."""
     aioclient_mock.get(DETECT_URL, json={"zone": "SWK12"})
     entry = _old_entry(hass, "SGR01")
     er.async_get(hass).async_get_or_create(
         "select", DOMAIN, f"{entry.entry_id}_zon", config_entry=entry, suggested_object_id="rumah_zon"
     )
-    mock_restore_cache(hass, [State("select.rumah_zon", "SWK08")])
+    await restore_states(State("select.rumah_zon", "SWK08"))
 
     await _set_up(hass, entry)
 

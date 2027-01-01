@@ -12,7 +12,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers import restore_state
+from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.storage import Store
 
 from .const import (
@@ -94,13 +94,20 @@ async def _async_register_skrin_solat_frontend(hass: HomeAssistant) -> None:
         hass.data[SKRIN_SOLAT_FRONTEND_REGISTERED] = True
 
 
-def _restored_zone(hass: HomeAssistant, entry: ConfigEntry) -> str | None:
+async def _async_restored_zone(hass: HomeAssistant, entry: ConfigEntry) -> str | None:
     """Return the zone the Zon entity last showed. Before 1.0.6 only that kept it."""
     entity_id = er.async_get(hass).async_get_entity_id(
         Platform.SELECT, DOMAIN, f"{entry.entry_id}_zon"
     )
-    stored = restore_state.async_get(hass).last_states.get(entity_id) if entity_id else None
-    return stored.state.state if stored and stored.state.state in ZONES else None
+    if entity_id is None:
+        return None
+    # The Zon entity does not exist yet. RestoreEntity is the public way to read
+    # a saved state. The store behind it changes between Home Assistant versions.
+    entity = RestoreEntity()
+    entity.hass = hass
+    entity.entity_id = entity_id
+    last_state = await entity.async_get_last_state()
+    return last_state.state if last_state and last_state.state in ZONES else None
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -112,7 +119,7 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if entry.version > 1:
         return False
     if entry.minor_version < 2:
-        zone = _restored_zone(hass, entry) or entry.data.get(CONF_ZONE, DEFAULT_ZONE)
+        zone = await _async_restored_zone(hass, entry) or entry.data.get(CONF_ZONE, DEFAULT_ZONE)
         data = {**entry.data, CONF_ZONE: zone}
         if zone in RENUMBERED_ZONES:
             data[CONF_ZONE_UNCONFIRMED] = True
