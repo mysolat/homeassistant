@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- When the update could not settle a new Selangor or Sarawak zone, it went on with the old code and showed another district's times. Now the prayer times are unavailable, and no azan automation runs, until the zone is settled. The notice in **Settings → Repairs** asks for it.
+- A zone that was not settled at the start, for example with no internet, waited for a restart. Now the integration tries again every 15 minutes. Each try sends the home location, rounded to about 1 km, to solat.my. It stops when the zone is settled.
+- An old code with one possible new zone moves without the home location. For example, Kuching's `SWK08` always becomes `SWK12`.
+- With two or more entries, one that follows another town could move to your home's zone. Now the notice asks when more than one entry can be at your home. **If you have more than one entry and updated to 1.0.17 or 1.0.18, check the zone of each one.** This version cannot tell whether those moves were right.
+- A home in Hulu Selangor no longer gets a notice it does not need.
+
 ## [1.0.18] - 2027-01-01
 
 ### Fixed

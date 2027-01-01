@@ -30,7 +30,7 @@
         "step": {
           "init": {
             "title": "Pilih semula zon untuk {name}",
-            "description": "JAKIM menukar nombor zon Selangor dan Sarawak pada 1 Januari 2027. Kod {zone} kini untuk daerah lain, jadi waktu solat dan azan boleh tersasar beberapa minit.\n\nLokasi rumah dalam Home Assistant tidak cukup untuk menentukan zon baharu anda. Pilih zon yang menyenaraikan bandar atau daerah anda.",
+            "description": "JAKIM menukar nombor zon Selangor dan Sarawak pada 1 Januari 2027. Kod {zone} kini untuk daerah lain, jadi waktu solat dan automasi azan dihentikan sehingga zon anda dipilih.\n\nLokasi rumah dalam Home Assistant tidak cukup untuk menentukan zon baharu anda. Pilih zon yang menyenaraikan bandar atau daerah anda.",
             "data": {
               "zone": "Zon Waktu Solat"
             }

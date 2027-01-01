@@ -30,7 +30,7 @@
         "step": {
           "init": {
             "title": "Choose the zone again for {name}",
-            "description": "JAKIM renumbered the Selangor and Sarawak zones on 1 January 2027. Code {zone} now belongs to other districts, so prayer times and the azan can be several minutes off.\n\nHome Assistant's home location is not enough to tell your new zone. Choose the zone that lists your town or district.",
+            "description": "JAKIM renumbered the Selangor and Sarawak zones on 1 January 2027. Code {zone} now belongs to other districts, so prayer times and azan automations stop until you choose your zone.\n\nHome Assistant's home location is not enough to tell your new zone. Choose the zone that lists your town or district.",
             "data": {
               "zone": "Prayer Time Zone"
             }

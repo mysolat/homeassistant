@@ -25,6 +25,7 @@ from .const import (
     DOMAIN,
     MALAYSIA_TZ,
 )
+from .zones import zone_is_confirmed
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -156,6 +157,8 @@ class SolatMyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def async_get_month(self, year: int, month: int) -> dict[str, Any] | None:
         """Return one month for the current zone, from cache or the API. None if unavailable."""
+        if not zone_is_confirmed(self.config_entry):
+            return None
         if (cached := self.cached_month(year, month)) is not None:
             return cached
         key = (self.zone, year, month)
@@ -273,6 +276,10 @@ class SolatMyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch today's data, and raise or clear the API repair issue."""
+        # The code now belongs to another district. No times beat wrong times.
+        # Its own notice asks for the zone, so this does not count as a failure.
+        if not zone_is_confirmed(self.config_entry):
+            raise UpdateFailed(f"Choose the zone again: JAKIM renumbered {self.zone}")
         try:
             data = await self._async_update_data_inner()
         except UpdateFailed as err:

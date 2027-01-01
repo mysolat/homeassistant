@@ -22,7 +22,7 @@ from .const import (
 )
 from .coordinator import SolatMyCoordinator
 from .sensor import _make_device_info
-from .zones import async_save_zone
+from .zones import async_save_zone, zone_is_confirmed
 
 
 async def async_setup_entry(
@@ -62,7 +62,8 @@ class ZoneSelect(SelectEntity):
         self._coordinator = coordinator
         self._entry = entry
         self._attr_unique_id = f"{entry.entry_id}_zon"
-        self._attr_current_option = coordinator.zone
+        # An unsettled old code names another district now, so it is not shown.
+        self._attr_current_option = coordinator.zone if zone_is_confirmed(entry) else None
         self._attr_device_info = _make_device_info(entry)
 
     @property
