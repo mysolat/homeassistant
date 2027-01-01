@@ -40,10 +40,6 @@ jobs:
           python-version: "3.14"
       - run: pip install homeassistant
       - run: python tests/newest/check_migration.py
-      - name: TEMPORARY - 1.0.17 must fail this check
-        run: |
-          curl -sfo custom_components/solat_my/__init__.py https://raw.githubusercontent.com/mysolat/homeassistant/v1.0.17/custom_components/solat_my/__init__.py
-          if python tests/newest/check_migration.py; then exit 1; fi
 
   frontend-tests:
     runs-on: ubuntu-latest
