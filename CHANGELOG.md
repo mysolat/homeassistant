@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [1.0.18] - 2027-01-01
 
 ### Fixed
 - The update to 1.0.17 stopped with a migration error on newer Home Assistant versions, such as 2026.12.4, and the integration did not start. Install this version and restart Home Assistant. Your settings are kept.

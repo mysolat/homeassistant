@@ -55,7 +55,7 @@ A proper Home Assistant custom component that fetches Malaysian prayer times dir
 
 > **To change zone later:** go to the device page and change the **Zon** select entity. All prayer time sensors update instantly without a restart.
 
-> **Selangor and Sarawak, from 1 January 2027:** JAKIM renumbered these zones and gave the old codes to other districts. Version 1.0.17 moves your zone once, using your Home Assistant home location, rounded to about 1 km and sent to solat.my. If that location does not settle it, a notice in **Settings → Repairs** asks you to choose. If an automation or template names a zone code, change the code yourself.
+> **Selangor and Sarawak, from 1 January 2027:** JAKIM renumbered these zones and gave the old codes to other districts. Version 1.0.18 moves your zone once, using your Home Assistant home location, rounded to about 1 km and sent to solat.my. If that location does not settle it, a notice in **Settings → Repairs** asks you to choose. If an automation or template names a zone code, change the code yourself.
 
 ## Entities Created
 
